@@ -1,0 +1,247 @@
+version: '3.8'
+
+services:
+  # Databases
+  postgres-auth:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+      POSTGRES_DB: bongo_auth
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres-auth-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+
+  postgres-user:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+      POSTGRES_DB: bongo_user
+    ports:
+      - "5433:5432"
+    volumes:
+      - postgres-user-data:/var/lib/postgresql/data
+
+  postgres-feed:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+      POSTGRES_DB: bongo_feed
+    ports:
+      - "5434:5432"
+    volumes:
+      - postgres-feed-data:/var/lib/postgresql/data
+
+  postgres-payment:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+      POSTGRES_DB: bongo_payment
+    ports:
+      - "5435:5432"
+    volumes:
+      - postgres-payment-data:/var/lib/postgresql/data
+
+  redis:
+    image: redis:7-alpine
+    ports:
+      - "6379:6379"
+    volumes:
+      - redis-data:/data
+    command: redis-server --appendonly yes
+
+  elasticsearch:
+    image: docker.elastic.co/elasticsearch/elasticsearch:8.11.0
+    environment:
+      - discovery.type=single-node
+      - xpack.security.enabled=false
+      - "ES_JAVA_OPTS=-Xms512m -Xmx512m"
+    ports:
+      - "9200:9200"
+    volumes:
+      - elasticsearch-data:/usr/share/elasticsearch/data
+
+  kafka:
+    image: confluentinc/cp-kafka:7.5.0
+    depends_on:
+      - zookeeper
+    environment:
+      KAFKA_BROKER_ID: 1
+      KAFKA_ZOOKEEPER_CONNECT: zookeeper:2181
+      KAFKA_ADVERTISED_LISTENERS: PLAINTEXT://localhost:9092
+      KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 1
+    ports:
+      - "9092:9092"
+
+  zookeeper:
+    image: confluentinc/cp-zookeeper:7.5.0
+    environment:
+      ZOOKEEPER_CLIENT_PORT: 2181
+      ZOOKEEPER_TICK_TIME: 2000
+    ports:
+      - "2181:2181"
+
+  minio:
+    image: minio/minio:latest
+    command: server /data --console-address ":9001"
+    environment:
+      MINIO_ROOT_USER: minioadmin
+      MINIO_ROOT_PASSWORD: minioadmin
+    ports:
+      - "9000:9000"
+      - "9001:9001"
+    volumes:
+      - minio-data:/data
+
+  # Services
+  api-gateway:
+    build: ../services/api-gateway
+    ports:
+      - "8080:8080"
+    environment:
+      PORT: 8080
+      JWT_SECRET: ${JWT_SECRET}
+    depends_on:
+      - auth-service
+      - user-service
+      - feed-service
+
+  auth-service:
+    build: ../services/auth-service
+    ports:
+      - "8081:8081"
+    environment:
+      PORT: 8081
+      DATABASE_URL: postgresql://postgres:postgres@postgres-auth:5432/bongo_auth
+      JWT_SECRET: ${JWT_SECRET}
+    depends_on:
+      postgres-auth:
+        condition: service_healthy
+
+  user-service:
+    build: ../services/user-service
+    ports:
+      - "8082:8082"
+    environment:
+      PORT: 8082
+      DATABASE_URL: postgresql://postgres:postgres@postgres-user:5432/bongo_user
+    depends_on:
+      - postgres-user
+
+  feed-service:
+    build: ../services/feed-service
+    ports:
+      - "8083:8083"
+    environment:
+      PORT: 8083
+      DATABASE_URL: postgresql://postgres:postgres@postgres-feed:5432/bongo_feed
+      REDIS_URL: redis://redis:6379
+    depends_on:
+      - postgres-feed
+      - redis
+
+  messaging-service:
+    build: ../services/messaging-service
+    ports:
+      - "8084:8084"
+    environment:
+      PORT: 8084
+      DATABASE_URL: postgresql://postgres:postgres@postgres-auth:5432/bongo_messages
+      REDIS_URL: redis://redis:6379
+    depends_on:
+      - postgres-auth
+      - redis
+
+  ai-service:
+    build: ../services/ai-service
+    ports:
+      - "8085:8085"
+    environment:
+      PORT: 8085
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: 1
+              capabilities: [gpu]
+
+  media-service:
+    build: ../services/media-service
+    ports:
+      - "8086:8086"
+    environment:
+      PORT: 8086
+      S3_ENDPOINT: http://minio:9000
+      S3_BUCKET: bongo-media
+      AWS_ACCESS_KEY_ID: minioadmin
+      AWS_SECRET_ACCESS_KEY: minioadmin
+    depends_on:
+      - minio
+
+  notification-service:
+    build: ../services/notification-service
+    ports:
+      - "8087:8087"
+    environment:
+      PORT: 8087
+      REDIS_HOST: redis
+    depends_on:
+      - redis
+
+  search-service:
+    build: ../services/search-service
+    ports:
+      - "8088:8088"
+    environment:
+      PORT: 8088
+      ELASTICSEARCH_URL: http://elasticsearch:9200
+    depends_on:
+      - elasticsearch
+
+  payment-service:
+    build: ../services/payment-service
+    ports:
+      - "8089:8089"
+    environment:
+      PORT: 8089
+      DATABASE_URL: postgresql://postgres:postgres@postgres-payment:5432/bongo_payment
+    depends_on:
+      - postgres-payment
+
+  # Frontend apps
+  web:
+    build: ../apps/web
+    ports:
+      - "3000:3000"
+    environment:
+      NEXT_PUBLIC_API_URL: http://localhost:8080
+    depends_on:
+      - api-gateway
+
+  admin:
+    build: ../apps/admin
+    ports:
+      - "3001:3001"
+    environment:
+      NEXT_PUBLIC_API_URL: http://localhost:8080
+    depends_on:
+      - api-gateway
+
+volumes:
+  postgres-auth-data:
+  postgres-user-data:
+  postgres-feed-data:
+  postgres-payment-data:
+  redis-data:
+  elasticsearch-data:
+  minio-data:
