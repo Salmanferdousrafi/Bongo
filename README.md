@@ -4,11 +4,11 @@
 
 Bongo is an AI-first super app that unifies social networking, messaging, professional networking, video, communities, commerce, and digital identity — built for Bangladesh and the world.
 
-## 🚀 Vision
+##  Vision
 
 Connect Bangladesh. Connect the World.
 
-## 📦 Monorepo Structure
+##  Monorepo Structure
 
 ```
 bongo-superapp/
@@ -40,7 +40,7 @@ bongo-superapp/
     └── API_SPEC.md
 ```
 
-## 🛠 Tech Stack
+##  Tech Stack
 
 | Layer | Technology |
 |-------|-----------|
@@ -52,14 +52,14 @@ bongo-superapp/
 | **Messaging** | Apache Kafka, RabbitMQ, WebSockets |
 | **Security** | OAuth 2.0, Passkeys, End-to-end encryption, Zero-trust |
 
-## 🏗 Architecture
+##  Architecture
 
 - **Microservices**: 12+ independent services with API Gateway
 - **Event-Driven**: Kafka for async communication
 - **CQRS**: Separate read/write paths for feed and search
 - **AI-Native**: Every service has AI augmentation capabilities
 
-## 🚀 Quick Start
+##  Quick Start
 
 ```bash
 # Clone and install
@@ -80,13 +80,13 @@ cd apps/mobile && npx expo start
 cd services/api-gateway && go run main.go
 ```
 
-## 📄 Documentation
+##  Documentation
 
 - [Product Requirements Document](docs/PRD.md)
 - [System Architecture](docs/ARCHITECTURE.md)
 - [API Specification](docs/API_SPEC.md)
 
-## 🏢 Engineering Team Structure
+##  Engineering Team Structure
 
 - **Platform Engineering**: Infrastructure, DevOps, SRE
 - **Backend Engineering**: Microservices, APIs, Data
@@ -95,10 +95,10 @@ cd services/api-gateway && go run main.go
 - **Security Engineering**: Auth, Encryption, Compliance
 - **QA & Testing**: Automation, Performance, Security
 
-## 📜 License
+##  License
 
 Proprietary — Bongo Technologies Ltd.
 
 ---
 
-**Built with ❤️ in Bangladesh for the world.**
+**Built with love by salman ferdus rafi  from Bangladesh for the world.**
